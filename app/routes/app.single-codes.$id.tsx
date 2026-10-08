@@ -36,6 +36,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
             title
             status
             asyncUsageCount
+            usageLimit
             appliesOncePerCustomer
             startsAt
             endsAt
@@ -104,6 +105,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     title: discount?.title ?? row.code,
     status: discount?.status ?? "UNKNOWN",
     usageCount: discount?.asyncUsageCount ?? 0,
+    usageLimit: discount?.usageLimit ?? null,
     startsAt: discount?.startsAt ?? null,
     endsAt: discount?.endsAt ?? null,
     combinesWith: discount?.combinesWith ?? { productDiscounts: false, orderDiscounts: false, shippingDiscounts: false },
@@ -136,6 +138,8 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     const endsAtRaw = String(formData.get("endsAt") || "");
     const endsAt = endsAtRaw ? new Date(`${endsAtRaw}T23:59:59-08:00`).toISOString() : null;
     const appliesOncePerCustomer = formData.get("appliesOncePerCustomer") === "1";
+    const usageLimitRaw = Number(formData.get("usageLimit") || 0);
+    const usageLimit = usageLimitRaw > 0 ? usageLimitRaw : null;
     const discountType = String(formData.get("discountType") || "percentage") === "fixedAmount" ? "fixedAmount" : "percentage";
     const percentage = Number(formData.get("percentage") || 0);
     const fixedAmount = Number(formData.get("fixedAmount") || 0);
@@ -256,7 +260,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
           userErrors { field message }
         }
       }`,
-      { variables: { id: appDiscountId, input: { endsAt: endsAt ?? null, appliesOncePerCustomer } } }
+      { variables: { id: appDiscountId, input: { endsAt: endsAt ?? null, appliesOncePerCustomer, usageLimit } } }
     );
 
     let eligibilityWarning: string | null = null;
@@ -316,6 +320,7 @@ export default function SingleCodeDetailsPage() {
   const [editing, setEditing] = useState(false);
   const [endsAt, setEndsAt] = useState(loaderData.endsAt ? new Date(loaderData.endsAt).toISOString().split("T")[0] : "");
   const [appliesOncePerCustomer, setAppliesOncePerCustomer] = useState(loaderData.appliesOncePerCustomer);
+  const [usageLimit, setUsageLimit] = useState(loaderData.usageLimit != null ? String(loaderData.usageLimit) : "");
   const [eligibilityMode, setEligibilityMode] = useState<"all" | "tags" | "segment">(loaderData.eligibilityMode);
   const [requiredTag, setRequiredTag] = useState(loaderData.requiredTag);
   const [blockedTag, setBlockedTag] = useState(loaderData.blockedTag);
@@ -370,6 +375,7 @@ export default function SingleCodeDetailsPage() {
     form.set("intent", "updateConfig");
     form.set("endsAt", endsAt);
     form.set("appliesOncePerCustomer", appliesOncePerCustomer ? "1" : "0");
+    form.set("usageLimit", usageLimit);
     form.set("eligibilityMode", eligibilityMode);
     form.set("requiredTag", requiredTag);
     form.set("blockedTag", blockedTag);
@@ -435,6 +441,12 @@ export default function SingleCodeDetailsPage() {
             <div>
               <div style={{ fontSize: "12px", color: "#6d7175", marginBottom: "4px" }}>Once per customer</div>
               <span style={{ fontSize: "16px", fontWeight: 500 }}>{loaderData.appliesOncePerCustomer ? "Yes" : "No"}</span>
+            </div>
+            <div>
+              <div style={{ fontSize: "12px", color: "#6d7175", marginBottom: "4px" }}>Max total uses</div>
+              <span style={{ fontSize: "16px", fontWeight: 500 }}>
+                {loaderData.usageLimit != null ? loaderData.usageLimit.toLocaleString() : "Unlimited"}
+              </span>
             </div>
           </div>
           {loaderData.endsAt && (
@@ -637,6 +649,20 @@ export default function SingleCodeDetailsPage() {
                 />
                 Limit to one use per customer
               </label>
+            </div>
+            <div style={{ marginTop: "12px" }}>
+              <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "4px" }}>
+                Maximum total uses (optional)
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={usageLimit}
+                onChange={(e) => setUsageLimit(e.target.value)}
+                placeholder="Unlimited"
+                style={{ padding: "6px 8px", fontSize: "14px", borderRadius: "6px", border: "1px solid #ccc", width: "160px" }}
+              />
+              <div style={{ fontSize: "13px", color: "#6d7175", marginTop: "4px" }}>Leave blank for unlimited uses.</div>
             </div>
           </>
         )}

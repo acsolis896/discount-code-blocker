@@ -32,6 +32,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const endsAtRaw = String(formData.get("endsAt") || "");
   const endsAt = endsAtRaw ? new Date(`${endsAtRaw}T23:59:59-08:00`).toISOString() : null;
   const appliesOncePerCustomer = formData.get("appliesOncePerCustomer") === "1";
+  const usageLimitRaw = Number(formData.get("usageLimit") || 0);
+  const usageLimit = usageLimitRaw > 0 ? usageLimitRaw : null;
   const combinesWithProduct = formData.get("combinesWithProduct") === "1";
   const combinesWithOrder = formData.get("combinesWithOrder") === "1";
   const combinesWithShipping = formData.get("combinesWithShipping") === "1";
@@ -103,6 +105,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           ...(endsAt ? { endsAt } : {}),
           code,
           appliesOncePerCustomer,
+          ...(usageLimit !== null ? { usageLimit } : {}),
           discountClasses: ["PRODUCT"],
           combinesWith: {
             productDiscounts: combinesWithProduct,
@@ -264,6 +267,7 @@ export default function NewSingleCodePage() {
   const [collectionTitles, setCollectionTitles] = useState<string[]>([]);
   const [pickerMode, setPickerMode] = useState<"product" | "collection">("collection");
   const [appliesOncePerCustomer, setAppliesOncePerCustomer] = useState(false);
+  const [usageLimit, setUsageLimit] = useState("");
   const [combinesWithProduct, setCombinesWithProduct] = useState(false);
   const [combinesWithOrder, setCombinesWithOrder] = useState(false);
   const [combinesWithShipping, setCombinesWithShipping] = useState(false);
@@ -323,6 +327,7 @@ export default function NewSingleCodePage() {
     form.set("productIds", JSON.stringify(productIds));
     form.set("collectionIds", JSON.stringify(collectionIds));
     form.set("appliesOncePerCustomer", appliesOncePerCustomer ? "1" : "0");
+    form.set("usageLimit", usageLimit);
     form.set("combinesWithProduct", combinesWithProduct ? "1" : "0");
     form.set("combinesWithOrder", combinesWithOrder ? "1" : "0");
     form.set("combinesWithShipping", combinesWithShipping ? "1" : "0");
@@ -510,14 +515,32 @@ export default function NewSingleCodePage() {
       </s-section>
 
       <s-section heading="Usage limit">
-        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", cursor: "pointer" }}>
-          <input
-            type="checkbox"
-            checked={appliesOncePerCustomer}
-            onChange={(e) => setAppliesOncePerCustomer(e.target.checked)}
-          />
-          Limit to one use per customer
-        </label>
+        <s-stack direction="block" gap="base">
+          <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={appliesOncePerCustomer}
+              onChange={(e) => setAppliesOncePerCustomer(e.target.checked)}
+            />
+            Limit to one use per customer
+          </label>
+          <div>
+            <label style={{ display: "block", fontSize: "14px", fontWeight: 600, marginBottom: "4px" }}>
+              Maximum total uses (optional)
+            </label>
+            <input
+              type="number"
+              min="1"
+              value={usageLimit}
+              onChange={(e) => setUsageLimit(e.target.value)}
+              placeholder="Unlimited"
+              style={{ padding: "6px 8px", fontSize: "14px", borderRadius: "6px", border: "1px solid #ccc", width: "160px" }}
+            />
+            <div style={{ fontSize: "13px", color: "#6d7175", marginTop: "4px" }}>
+              Leave blank for unlimited uses.
+            </div>
+          </div>
+        </s-stack>
       </s-section>
 
       <s-section heading="Combinations">
