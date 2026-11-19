@@ -148,9 +148,9 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     const collectionIds: string[] = JSON.parse(String(formData.get("collectionIds") || "[]"));
 
     if (discountType === "percentage") {
-      if (!percentage || percentage < 1 || percentage > 100) return { error: "Percentage must be between 1 and 100." };
+      if (percentage < 0 || percentage > 100) return { error: "Percentage must be between 0 and 100." };
     } else {
-      if (!fixedAmount || fixedAmount <= 0) return { error: "Fixed amount must be greater than 0." };
+      if (fixedAmount < 0) return { error: "Fixed amount must be 0 or greater." };
     }
     if (productIds.length === 0 && collectionIds.length === 0) return { error: "Select at least one eligible product or collection." };
 
