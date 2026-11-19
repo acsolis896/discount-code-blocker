@@ -36,7 +36,7 @@ export function cartLinesDiscountsGenerateRun(input) {
   // 1. Block if a blocked product type (e.g. GWP) is in the cart — matched
   // case-insensitively since the input list is always uppercase but a real
   // product's productType may not be.
-  const blocked = (Array.isArray(blockedProductTypes) ? blockedProductTypes : ["GWP"])
+  const blocked = (Array.isArray(blockedProductTypes) ? blockedProductTypes : [])
     .map((t) => (t ?? "").toUpperCase());
   const blockedLine = input.cart.lines.find((line) => {
     const productType = line.merchandise?.product?.productType;

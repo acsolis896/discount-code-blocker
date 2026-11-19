@@ -196,9 +196,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       where: { shop: session.shop },
       select: { productType: true },
     });
-    const blockedProductTypes = blockedRows.length > 0
-      ? blockedRows.map((r: { productType: string }) => r.productType)
-      : ["GWP"]; // default fallback
+    const blockedProductTypes = blockedRows.map((r: { productType: string }) => r.productType);
 
     // Step 2: save function configuration metafield
     const metafieldRes = await admin.graphql(

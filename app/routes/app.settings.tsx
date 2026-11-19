@@ -46,7 +46,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       where: { shop: session.shop },
       select: { productType: true },
     });
-    const blockedProductTypes = rows.length > 0 ? rows.map((r: { productType: string }) => r.productType) : ["GWP"];
+    const blockedProductTypes = rows.map((r: { productType: string }) => r.productType);
 
     const dbCodes = await db.singleCodeDiscount.findMany({
       where: { shop: session.shop },
