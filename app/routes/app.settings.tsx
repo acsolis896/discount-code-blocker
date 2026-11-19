@@ -90,6 +90,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           const discountCode = node.discount?.codes?.nodes?.[0]?.code?.toUpperCase() ?? null;
           const dbRecord = discountCode ? codeMap.get(discountCode) : null;
 
+          // Check if blockedProductTypes already matches — skip update if so
+          let existingConfig: Record<string, unknown> = {};
+          try { if (node.metafield?.value) existingConfig = JSON.parse(node.metafield.value); } catch { /* empty */ }
+          const existingBlocked: string[] = Array.isArray(existingConfig.blockedProductTypes) ? existingConfig.blockedProductTypes as string[] : [];
+          const alreadyCurrent =
+            existingBlocked.length === blockedProductTypes.length &&
+            [...blockedProductTypes].sort().join(",") === [...existingBlocked].sort().join(",");
+
           if (dbRecord) {
             let baseConfig: Record<string, unknown> = {};
 
@@ -118,12 +126,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
               }
             }
 
-            const eligibleCustomerIds = dbRecord.eligibleCustomerIds ? JSON.parse(dbRecord.eligibleCustomerIds) : undefined;
-            const blockedCustomerIds = dbRecord.blockedCustomerIds ? JSON.parse(dbRecord.blockedCustomerIds) : undefined;
-            const fullConfig: Record<string, unknown> = { ...baseConfig, blockedProductTypes };
-            if (eligibleCustomerIds !== undefined) fullConfig.eligibleCustomerIds = eligibleCustomerIds;
-            if (blockedCustomerIds !== undefined) fullConfig.blockedCustomerIds = blockedCustomerIds;
-
             if (node.id !== dbRecord.functionNodeId) {
               await db.singleCodeDiscount.updateMany({
                 where: { shop: session.shop, discountId: dbRecord.discountId },
@@ -131,12 +133,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
               });
             }
 
+            if (alreadyCurrent) continue;
+
+            const eligibleCustomerIds = dbRecord.eligibleCustomerIds ? JSON.parse(dbRecord.eligibleCustomerIds) : undefined;
+            const blockedCustomerIds = dbRecord.blockedCustomerIds ? JSON.parse(dbRecord.blockedCustomerIds) : undefined;
+            const fullConfig: Record<string, unknown> = { ...baseConfig, blockedProductTypes };
+            if (eligibleCustomerIds !== undefined) fullConfig.eligibleCustomerIds = eligibleCustomerIds;
+            if (blockedCustomerIds !== undefined) fullConfig.blockedCustomerIds = blockedCustomerIds;
+
             metafields.push({ ownerId: node.id, namespace: "$app", key: "function-configuration", type: "json", value: JSON.stringify(fullConfig) });
           } else {
-            // No DB match — just update blockedProductTypes
-            let config: Record<string, unknown> = {};
-            try { if (node.metafield?.value) config = JSON.parse(node.metafield.value); } catch { /* empty */ }
-            metafields.push({ ownerId: node.id, namespace: "$app", key: "function-configuration", type: "json", value: JSON.stringify({ ...config, blockedProductTypes }) });
+            // No DB match — just update blockedProductTypes if changed
+            if (alreadyCurrent) continue;
+            metafields.push({ ownerId: node.id, namespace: "$app", key: "function-configuration", type: "json", value: JSON.stringify({ ...existingConfig, blockedProductTypes }) });
           }
         }
 
