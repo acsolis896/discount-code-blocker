@@ -246,7 +246,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       percentage: discountType === "percentage" ? percentage : undefined,
       fixedAmount: discountType === "fixedAmount" ? fixedAmount : undefined,
       oncePerOrder,
-      blockedProductTypes: existing.blockedProductTypes ?? ["GWP"],
+      blockedProductTypes: existing.blockedProductTypes ?? [],
       requiredTag,
       blockedTag,
     });

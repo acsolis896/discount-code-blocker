@@ -83,9 +83,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     where: { shop: session.shop },
     select: { productType: true },
   });
-  const blockedProductTypes = blockedRows.length > 0
-    ? blockedRows.map((r: { productType: string }) => r.productType)
-    : ["GWP"];
+  const blockedProductTypes = blockedRows.map((r: { productType: string }) => r.productType);
 
   // Create discount
   const createRes = await admin.graphql(
