@@ -566,34 +566,41 @@ export default function SingleCodeDetailsPage() {
               </div>
             )}
 
-            <div style={{ marginTop: "16px" }}>
-              <s-stack direction="block" gap="tight">
-                <s-text emphasis="bold" style={{ fontSize: "14px" }}>Discount value</s-text>
-                <div style={{ width: "fit-content" }}>
-                  <div style={{ display: "inline-flex", background: "#f1f1f1", borderRadius: "8px", padding: "3px", gap: "2px" }}>
-                    {(["percentage", "fixedAmount"] as const).map((type) => (
-                      <button
-                        key={type}
-                        onClick={() => setDiscountType(type)}
-                        style={{
-                          padding: "6px 16px", borderRadius: "6px", border: "none", cursor: "pointer",
-                          fontSize: "14px", fontWeight: 500, transition: "all 0.15s",
-                          background: discountType === type ? "#fff" : "transparent",
-                          color: discountType === type ? "#202223" : "#6d7175",
-                          boxShadow: discountType === type ? "0 1px 3px rgba(0,0,0,0.12)" : "none",
-                        }}
-                      >
-                        {type === "percentage" ? "Percentage" : "Fixed amount"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {discountType === "percentage" ? (
+          </>
+        )}
+      </s-section>
+
+      <s-section heading="Discount value">
+        {!editing ? (
+          <span>{loaderData.discountType === "fixedAmount" ? `$${loaderData.fixedAmount}` : `${loaderData.percentage}%`}</span>
+        ) : (
+          <div>
+            <div style={{ width: "fit-content" }}>
+              <div style={{ display: "inline-flex", background: "#f1f1f1", borderRadius: "8px", padding: "3px", gap: "2px" }}>
+                {(["percentage", "fixedAmount"] as const).map((type) => (
+                  <button
+                    key={type}
+                    onClick={() => setDiscountType(type)}
+                    style={{
+                      padding: "6px 16px", borderRadius: "6px", border: "none", cursor: "pointer",
+                      fontSize: "14px", fontWeight: 500, transition: "all 0.15s",
+                      background: discountType === type ? "#fff" : "transparent",
+                      color: discountType === type ? "#202223" : "#6d7175",
+                      boxShadow: discountType === type ? "0 1px 3px rgba(0,0,0,0.12)" : "none",
+                    }}
+                  >
+                    {type === "percentage" ? "Percentage" : "Fixed amount"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div style={{ marginTop: "12px" }}>
+            {discountType === "percentage" ? (
                   <s-text-field
                     label="Discount percentage"
                     type="number"
                     value={percentage}
-                    min="1"
+                    min="0"
                     max="100"
                     details="Percentage off the eligible product"
                     onInput={(e: { target: { value: string } }) => setPercentage(e.target.value)}
@@ -603,14 +610,13 @@ export default function SingleCodeDetailsPage() {
                     label="Amount off"
                     type="number"
                     value={fixedAmount}
-                    min="0.01"
+                    min="0"
                     step="0.01"
                     prefix="$"
                     details="Fixed amount off the eligible product"
                     onInput={(e: { target: { value: string } }) => setFixedAmount(e.target.value)}
                   />
                 )}
-              </s-stack>
             </div>
             <div style={{ marginTop: "16px" }}>
               <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", cursor: "pointer" }}>
@@ -623,24 +629,25 @@ export default function SingleCodeDetailsPage() {
                   : "The discount will be taken off every eligible item in the cart."}
               </div>
             </div>
-            <div style={{ marginTop: "16px", display: "flex", flexDirection: "column", gap: "4px" }}>
-              <label style={{ fontSize: "14px", fontWeight: 500 }}>Expiry date (optional)</label>
-              <input
-                type="date"
-                value={endsAt}
-                onChange={(e) => setEndsAt(e.target.value)}
-                style={{ padding: "8px", borderRadius: "8px", border: "1px solid #8a8a8a", fontSize: "14px", height: "36px", width: "200px" }}
-              />
-              {endsAt && (
-                <button
-                  onClick={() => setEndsAt("")}
-                  style={{ alignSelf: "flex-start", background: "none", border: "none", color: "#6d7175", fontSize: "12px", cursor: "pointer", padding: 0 }}
-                >
-                  Clear expiry
-                </button>
-              )}
+          </div>
+        )}
+      </s-section>
+
+      <s-section heading="Usage limits">
+        {!editing ? (
+          <div style={{ display: "flex", gap: "24px" }}>
+            <div>
+              <div style={{ fontSize: "12px", color: "#6d7175", marginBottom: "2px" }}>Per customer</div>
+              <span>{loaderData.appliesOncePerCustomer ? "Once per customer" : "Unlimited"}</span>
             </div>
-            <div style={{ marginTop: "12px" }}>
+            <div>
+              <div style={{ fontSize: "12px", color: "#6d7175", marginBottom: "2px" }}>Total uses</div>
+              <span>{loaderData.usageLimit != null ? loaderData.usageLimit.toLocaleString() : "Unlimited"}</span>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div style={{ marginTop: "4px" }}>
               <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", cursor: "pointer" }}>
                 <input
                   type="checkbox"
@@ -665,6 +672,29 @@ export default function SingleCodeDetailsPage() {
               <div style={{ fontSize: "13px", color: "#6d7175", marginTop: "4px" }}>Leave blank for unlimited uses.</div>
             </div>
           </>
+        )}
+      </s-section>
+
+      <s-section heading="Expiry">
+        {!editing ? (
+          <span>{loaderData.endsAt ? new Date(loaderData.endsAt).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", year: "numeric", month: "long", day: "numeric" }) : "No expiry"}</span>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+            <input
+              type="date"
+              value={endsAt}
+              onChange={(e) => setEndsAt(e.target.value)}
+              style={{ padding: "8px", borderRadius: "8px", border: "1px solid #8a8a8a", fontSize: "14px", height: "36px", width: "200px" }}
+            />
+            {endsAt && (
+              <button
+                onClick={() => setEndsAt("")}
+                style={{ alignSelf: "flex-start", background: "none", border: "none", color: "#6d7175", fontSize: "12px", cursor: "pointer", padding: 0 }}
+              >
+                Clear expiry
+              </button>
+            )}
+          </div>
         )}
       </s-section>
 
