@@ -388,6 +388,52 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     return { updated: true };
   }
 
+  if (intent === "updateDiscountValue") {
+    const discountType = String(formData.get("discountType") || "percentage") === "fixedAmount" ? "fixedAmount" : "percentage";
+    const percentage = Number(formData.get("percentage") || 0);
+    const fixedAmount = Number(formData.get("fixedAmount") || 0);
+
+    if (discountType === "percentage" && (percentage < 0 || percentage > 100)) {
+      return { error: "Percentage must be between 0 and 100." };
+    }
+    if (discountType === "fixedAmount" && fixedAmount < 0) {
+      return { error: "Fixed amount must be 0 or greater." };
+    }
+
+    const existing = await admin.graphql(
+      `#graphql
+      query GetMeta($id: ID!) {
+        discountNode(id: $id) {
+          metafield(namespace: "$app", key: "function-configuration") { value }
+        }
+      }`,
+      { variables: { id: gid } }
+    );
+    const existingData = await existing.json();
+    let existingConfig: Record<string, unknown> = {};
+    try {
+      const raw = existingData.data?.discountNode?.metafield?.value;
+      if (raw) existingConfig = JSON.parse(raw);
+    } catch { /* empty */ }
+
+    const newConfig = {
+      ...existingConfig,
+      discountType,
+      percentage: discountType === "percentage" ? percentage : undefined,
+      fixedAmount: discountType === "fixedAmount" ? fixedAmount : undefined,
+    };
+
+    await admin.graphql(
+      `#graphql
+      mutation UpdateConfig($metafields: [MetafieldsSetInput!]!) {
+        metafieldsSet(metafields: $metafields) { userErrors { field message } }
+      }`,
+      { variables: { metafields: [{ ownerId: gid, namespace: "$app", key: "function-configuration", type: "json", value: JSON.stringify(newConfig) }] } }
+    );
+
+    return { discountValueUpdated: true };
+  }
+
   const code = formData.get("code") as string;
 
   // discountCodeRedeemCodeBulkDelete is async — poll until the job completes
@@ -430,6 +476,10 @@ export default function DiscountDetails() {
   const unusedCount = Math.max(0, totalCount - usedCount - preUsedCodes.length);
   const [confirmCode, setConfirmCode] = useState<string | null>(null);
   const [editingItems, setEditingItems] = useState(false);
+  const [editingDiscountValue, setEditingDiscountValue] = useState(false);
+  const [discountTypeInput, setDiscountTypeInput] = useState<"percentage" | "fixedAmount">(discountType);
+  const [percentageInput, setPercentageInput] = useState(String(percentage ?? ""));
+  const [fixedAmountInput, setFixedAmountInput] = useState(String(fixedAmount ?? ""));
 
   const [endsAtInput, setEndsAtInput] = useState(endsAt ? new Date(endsAt).toISOString().split("T")[0] : "");
 
@@ -498,6 +548,16 @@ export default function DiscountDetails() {
       setEditingItems(false);
     }
   }, [shopify, eligibleProductIds, percentage, fetcher]);
+
+  const handleUpdateDiscountValue = useCallback(() => {
+    const form = new FormData();
+    form.append("intent", "updateDiscountValue");
+    form.append("discountType", discountTypeInput);
+    form.append("percentage", percentageInput);
+    form.append("fixedAmount", fixedAmountInput);
+    fetcher.submit(form, { method: "post" });
+    setEditingDiscountValue(false);
+  }, [discountTypeInput, percentageInput, fixedAmountInput, fetcher]);
 
   const PAGE_SIZE = 50;
   const [search, setSearch] = useState("");
@@ -620,6 +680,70 @@ export default function DiscountDetails() {
               {fetcher.state !== "idle" ? "Saving…" : "Update expiration"}
             </s-button>
           </div>
+        </s-stack>
+      </s-section>
+
+      <s-section heading="Discount value">
+        <s-stack direction="block" gap="base">
+          {(fetcher.data as { discountValueUpdated?: boolean })?.discountValueUpdated && (
+            <s-banner tone="success"><s-paragraph>Discount value updated.</s-paragraph></s-banner>
+          )}
+          {!editingDiscountValue ? (
+            <>
+              <s-paragraph>
+                {discountType === "fixedAmount" ? `$${fixedAmount} off` : `${percentage}% off`}
+              </s-paragraph>
+              <div><s-button onClick={() => setEditingDiscountValue(true)}>Edit discount value</s-button></div>
+            </>
+          ) : (
+            <>
+              <div style={{ display: "inline-flex", background: "#f1f1f1", borderRadius: "8px", padding: "3px", gap: "2px" }}>
+                {(["percentage", "fixedAmount"] as const).map((type) => (
+                  <button
+                    key={type}
+                    onClick={() => setDiscountTypeInput(type)}
+                    style={{
+                      padding: "6px 16px", borderRadius: "6px", border: "none", cursor: "pointer",
+                      fontSize: "14px", fontWeight: 500, transition: "all 0.15s",
+                      background: discountTypeInput === type ? "#fff" : "transparent",
+                      color: discountTypeInput === type ? "#202223" : "#6d7175",
+                      boxShadow: discountTypeInput === type ? "0 1px 3px rgba(0,0,0,0.12)" : "none",
+                    }}
+                  >
+                    {type === "percentage" ? "Percentage" : "Fixed amount"}
+                  </button>
+                ))}
+              </div>
+              <div style={{ marginTop: "8px" }}>
+                {discountTypeInput === "percentage" ? (
+                  <s-text-field
+                    label="Discount percentage"
+                    type="number"
+                    value={percentageInput}
+                    min="0"
+                    max="100"
+                    onInput={(e: { target: { value: string } }) => setPercentageInput(e.target.value)}
+                  />
+                ) : (
+                  <s-text-field
+                    label="Amount off"
+                    type="number"
+                    value={fixedAmountInput}
+                    min="0"
+                    step="0.01"
+                    prefix="$"
+                    onInput={(e: { target: { value: string } }) => setFixedAmountInput(e.target.value)}
+                  />
+                )}
+              </div>
+              <div style={{ display: "flex", gap: "8px" }}>
+                <s-button variant="primary" onClick={handleUpdateDiscountValue} disabled={fetcher.state !== "idle"}>
+                  {fetcher.state !== "idle" ? "Saving…" : "Update discount value"}
+                </s-button>
+                <s-button onClick={() => setEditingDiscountValue(false)}>Cancel</s-button>
+              </div>
+            </>
+          )}
         </s-stack>
       </s-section>
 
